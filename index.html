@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ciallo(∠·ω )⌒★ // AI-yank Pixel 3D Open World</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; min-height: 100vh;
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+      image-rendering: pixelated;
+    }
+
+    /* Exact 846x264 window matching AI-yank's original ciallo banner */
+    .ciallo-window {
+      position: relative;
+      width: 846px;
+      height: 264px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #30363d;
+      background: #070b10;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+    }
+    .ciallo-window:focus-within {
+      border-color: #39d353;
+      box-shadow: 0 0 0 1px rgba(57, 211, 83, 0.35), 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    canvas#world {
+      display: block;
+      width: 846px;
+      height: 264px;
+      cursor: grab;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    canvas#world:active { cursor: grabbing; }
+
+    .scanlines {
+      pointer-events: none;
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.12) 0px,
+        rgba(0, 0, 0, 0.12) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      z-index: 2;
+    }
+
+    .win-top {
+      position: absolute; top: 0; left: 0; right: 0;
+      z-index: 5;
+      padding: 7px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(to bottom, rgba(13, 17, 23, 0.85), rgba(13, 17, 23, 0));
+      pointer-events: none;
+    }
+    .win-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 700; color: #e6edf3;
+    }
+    .win-badge {
+      font-size: 9px; font-weight: 700;
+      padding: 1px 6px;
+      background: rgba(14, 68, 41, 0.9);
+      border: 1px solid #39d353;
+      color: #39d353;
+    }
+    .win-stats {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 10px; color: #8b949e;
+    }
+    .win-stats b { color: #e6edf3; }
+
+    .win-bottom {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      z-index: 5;
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      background: linear-gradient(to top, rgba(13, 17, 23, 0.82), rgba(13, 17, 23, 0));
+      pointer-events: none;
+    }
+    .win-sub { font-size: 10px; color: #8b949e; }
+    .win-sub b { color: #39d353; }
+
+    .toast {
+      position: absolute;
+      top: 46%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      pointer-events: none;
+      font-size: 12px; font-weight: 800;
+      padding: 4px 10px;
+      background: rgba(13, 17, 23, 0.92);
+      border: 2px solid #39d353;
+      color: #39d353;
+      box-shadow: 3px 3px 0 #000;
+      opacity: 0;
+      transition: opacity 0.2s steps(3);
+    }
+    .toast.show { opacity: 1; }
+
+    .control-bar {
+      width: 846px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ctrl-label { font-size: 10px; color: #8b949e; text-transform: uppercase; margin-right: 2px; }
+    button.pill {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 10.5px; font-weight: 700;
+      padding: 4px 8px;
+      border: 2px solid #30363d;
+      background: #0d1117;
+      color: #c9d1d9;
+      box-shadow: 2px 2px 0 #070b10;
+    }
+    button.pill:hover { border-color: #58a6ff; color: #fff; }
+    button.pill.active {
+      background: #0e4429;
+      border-color: #39d353;
+      color: #39d353;
+    }
+    .prompt-input {
+      width: 140px;
+      background: #0d1117;
+      border: 2px solid #30363d;
+      padding: 4px 7px;
+      color: #39d353;
+      font-family: inherit;
+      font-size: 10.5px;
+      outline: none;
+    }
+    .prompt-input:focus { border-color: #39d353; }
+
+    .keys-row {
+      width: 846px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: #8b949e;
+      padding: 0 4px;
+    }
+    .mini-keys { display: flex; align-items: center; gap: 4px; }
+    .key {
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 24px; height: 22px; padding: 0 5px;
+      font-size: 10px; font-weight: 800;
+      background: #161b22;
+      border: 1.5px solid #30363d;
+      color: #c9d1d9;
+      box-shadow: 1.5px 1.5px 0 #070b10;
+    }
+    .key.active {
+      transform: translate(1px, 1px);
+      box-shadow: none;
+      background: #0e4429;
+      border-color: #39d353;
+      color: #39d353;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Exact 846x264 Pixel 3D Open World Window -->
+  <div id="ciallo-win" class="ciallo-window" tabindex="0">
+    <canvas id="world" width="423" height="132"></canvas>
+    <div class="scanlines"></div>
+    <div id="toast" class="toast"></div>
+
+    <div class="win-top">
+      <div class="win-title">
+        <span>&gt;_ ~/AI-yank █</span>
+        <span class="win-badge">PIXEL OPEN WORLD · 846×264</span>
+      </div>
+      <div class="win-stats">
+        <span>ZONE <b id="tel-zone" style="color:#39d353">Ciallo Plaza</b></span>
+        <span>TOKENS <b id="tel-tokens" style="color:#ffd43b">0</b></span>
+        <span>POS <b id="tel-pos">0, -14</b></span>
+      </div>
+    </div>
+
+    <div class="win-bottom">
+      <div class="win-sub">
+        <b>ciallo(∠·ω )⌒★</b> <span id="mode-status">explore the village · visit Claude, GPT, Gemini &amp; DeepSeek!</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Control Strip -->
+  <div class="control-bar">
+    <div class="ctrl-group">
+      <span class="ctrl-label">MODE</span>
+      <button class="pill active" data-mode="pixel">[1] Pixel</button>
+      <button class="pill" data-mode="wireframe">[2] Wire</button>
+      <button class="pill" data-mode="lineart">[3] Line Art</button>
+      <button class="pill" data-mode="oilpaint">[4] Van Gogh</button>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">TIME</span>
+      <button class="pill active" data-biome="meadow">Day</button>
+      <button class="pill" data-biome="sunset">Sunset</button>
+      <button class="pill" data-biome="starry">Starry</button>
+      <button class="pill" data-biome="cyber">Cyber</button>
+    </div>
+    <div class="ctrl-group">
+      <input id="prompt-input" class="prompt-input" type="text" placeholder="seed / prompt..." />
+      <button id="prompt-btn" class="pill">GEN ✦</button>
+      <button id="auto-btn" class="pill active" title="Auto-tour when idle">TOUR</button>
+    </div>
+  </div>
+
+  <div class="keys-row">
+    <div class="mini-keys">
+      <span class="key" data-key="KeyW">W</span>
+      <span class="key" data-key="KeyA">A</span>
+      <span class="key" data-key="KeyS">S</span>
+      <span class="key" data-key="KeyD">D</span>
+      <span style="margin:0 4px">move</span>
+      <span class="key" data-key="ArrowLeft">←</span>
+      <span class="key" data-key="ArrowRight">→</span>
+      <span style="margin:0 4px">turn</span>
+      <span class="key" data-key="ShiftLeft">SHIFT</span>
+      <span style="margin:0 4px">sprint</span>
+      <span class="key" data-key="Space">SPACE</span>
+      <span style="margin:0 4px">jump/fly</span>
+    </div>
+    <div>Drag mouse to look · Scroll to zoom · 1–4 render modes</div>
+  </div>
+
+  <script>
+    (() => {
+      const winEl = document.getElementById("ciallo-win");
+      const canvas = document.getElementById("world");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const telPos = document.getElementById("tel-pos");
+      const telZone = document.getElementById("tel-zone");
+      const telTokens = document.getElementById("tel-tokens");
+      const modeStatus = document.getElementById("mode-status");
+      const toastEl = document.getElementById("toast");
+
+      // Exact 2x integer pixel framebuffer for 846x264!
+      const PW = 423;
+      const PH = 132;
+      canvas.width = PW;
+      canvas.height = PH;
+      ctx.imageSmoothingEnabled = false;
+
+      // ---------------------------------------------------------------------
+      // Time / Atmosphere Palettes
+      // ---------------------------------------------------------------------
+      const BIOMES = {
+        meadow: {
+          sky: ["#1a3a5c", "#26547c", "#3a7ca5", "#6baed6", "#9ecae1"],
+          mtnFar: "#20435c", mtnNear: "#1b4d3e",
+          ground: "#22543d", path: "#8c7253", water: "#2b6cb0", waterHi: "#63b3ed",
+          sun: "#ffe066", cloud: "#e6f2fa", accent: "#39d353",
+          leaf: ["#2d6a4f", "#40916c", "#52b788"], trunk: "#6b4423",
+          roof: "#c85a32", wall: "#f2e8d5", win: "#ffe066",
+        },
+        sunset: {
+          sky: ["#1d1438", "#471f4e", "#8f324b", "#d96543", "#f7a541"],
+          mtnFar: "#3b1c45", mtnNear: "#2d1e33",
+          ground: "#263b29", path: "#7a5942", water: "#3b4c80", waterHi: "#f7a541",
+          sun: "#ffd166", cloud: "#f4a261", accent: "#ffb703",
+          leaf: ["#3b5e36", "#597d35", "#8fb339"], trunk: "#4f311c",
+          roof: "#9e322a", wall: "#ebd5c0", win: "#ffd166",
+        },
+        starry: {
+          sky: ["#060517", "#0d0b2b", "#181347", "#251c66", "#372882"],
+          mtnFar: "#141038", mtnNear: "#101b33",
+          ground: "#102421", path: "#443d54", water: "#1a3066", waterHi: "#93c5fd",
+          sun: "#e0d7ff", cloud: "#4c3b8a", accent: "#a78bfa",
+          leaf: ["#1c4d4a", "#266b63", "#409188"], trunk: "#382824",
+          roof: "#4f3fa8", wall: "#cdd6f4", win: "#fde047",
+        },
+        cyber: {
+          sky: ["#05030f", "#0e0724", "#1b0b3b", "#2c1152", "#421663"],
+          mtnFar: "#160a30", mtnNear: "#0f192e",
+          ground: "#0c1421", path: "#26223b", water: "#0e3b5c", waterHi: "#38bdf8",
+          sun: "#f472b6", cloud: "#5b21b6", accent: "#38bdf8",
+          leaf: ["#0ea5e9", "#22d3ee", "#a855f7"], trunk: "#334155",
+          roof: "#e11d48", wall: "#1e293b", win: "#38bdf8",
+        },
+      };
+
+      let renderMode = "pixel";
+      let biomeKey = "meadow";
+      let worldSeed = 42;
+      let tokenCount = 0;
+      let autoPilot = true;
+      let baseFov = 178;
+
+      function hash2(ix, iz, seed) {
+        let n = (ix * 374761393 + iz * 668265263 + seed * 1442695041) | 0;
+        n = (n ^ (n >>> 13)) * 1274126177;
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      }
+
+      // ---------------------------------------------------------------------
+      // Handcrafted Pixel-Art Sprite Bitmaps (Trees, Flowers, 4 Q-Style Waifus!)
+      // ---------------------------------------------------------------------
+      function makeSpriteCanvas(art, pal) {
+        const h = art.length, w = art[0].length;
+        const sc = document.createElement("canvas");
+        sc.width = w; sc.height = h;
+        const sctx = sc.getContext("2d");
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const ch = art[y][x];
+            if (ch !== "." && pal[ch]) {
+              sctx.fillStyle = pal[ch];
+              sctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+        return sc;
+      }
+
+      // Convert any pixel sprite into a true contour-only Wireframe or Manga Ink Line-Art sprite!
+      // (No ugly bounding-box rectangles!)
+      function makeStyledSprite(src, edgeColor, fillColor) {
+        const w = src.width, h = src.height;
+        const sctx = src.getContext("2d");
+        const data = sctx.getImageData(0, 0, w, h).data;
+        const out = document.createElement("canvas");
+        out.width = w; out.height = h;
+        const octx = out.getContext("2d");
+
+        const opaque = (x, y) => {
+          if (x < 0 || y < 0 || x >= w || y >= h) return false;
+          return data[(y * w + x) * 4 + 3] > 128;
+        };
+        const isDarkOutline = (x, y) => {
+          const i = (y * w + x) * 4;
+          return data[i + 3] > 128 && (data[i] + data[i + 1] + data[i + 2]) < 155;
+        };
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (!opaque(x, y)) continue;
+            const onEdge = !opaque(x - 1, y) || !opaque(x + 1, y) || !opaque(x, y - 1) || !opaque(x, y + 1);
+            if (onEdge || isDarkOutline(x, y)) {
+              octx.fillStyle = edgeColor;
+              octx.fillRect(x, y, 1, 1);
+            } else if (fillColor) {
+              octx.fillStyle = fillColor;
+              octx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+        return out;
+      }
+
+      // Cute 14x16 Q-style pixel NPCs for our 4 AI Waifus!
+      const NPC_SPRITES = {
+        claude: makeSpriteCanvas([
+          "....OOOOOO....",
+          "...OHHHHHHO...",
+          "..OHHHLHHAAO..",
+          "..OHSSSSSSHO..",
+          "..OHSEWSEWHO..",
+          "..OHSBSSBSO...",
+          "...OSSSSSO....",
+          "..OHOCCCCOHO..",
+          "..OHOKKKKOHO..",
+          "..O.OCTCCO.O..",
+          "....OCTCCO....",
+          "....OFOOFO....",
+          "....OOOOOO....",
+        ], { O:"#241612", H:"#e8743b", L:"#ffab73", A:"#ffb300", S:"#ffe6d5", E:"#c45d3b", W:"#ffffff", B:"#ff94a8", C:"#faf4eb", K:"#242228", T:"#e8743b", F:"#d8c4b0" }),
+        gpt: makeSpriteCanvas([
+          "..O..OOOO..O..",
+          "..GOHHHHHHOG..",
+          "..OHHHLHHHHO..",
+          "..OHSSSSSSHO..",
+          "..OHSEWSEWHO..",
+          "..OHSBSSBSO...",
+          ".XXOSSSSSOXX..",
+          "XHHHOCCCCOHHHX",
+          ".XX.OCTTCO.XX.",
+          "....OCCCCO....",
+          "....OFOOFO....",
+          "....OOOOOO....",
+        ], { O:"#33304a", G:"#aeb6d0", H:"#ffffff", L:"#c6cce2", S:"#fff0e8", E:"#9e88d4", W:"#ffffff", B:"#ffaac0", X:"#8790b0", C:"#ffffff", T:"#aeb6d2", F:"#dfe4f2" }),
+        gemini: makeSpriteCanvas([
+          "..OO.OOOO.OO..",
+          "..OBOHHHHOBO..",
+          "..OHHHLHHAAO..",
+          "..OHSSSSSSHO..",
+          "..OHSEWSYWHO..",
+          "..OHSBSSBSO...",
+          "..MOSSSSSOM...",
+          "..M.OKCCKO.M..",
+          "....OMMMMO....",
+          "....OKCCKO....",
+          "....OFOOFO....",
+          "....OOOOOO....",
+        ], { O:"#1d1638", H:"#7388f5", L:"#b8c6ff", B:"#ff9ec4", A:"#93e5ff", S:"#ffeae0", E:"#e84a7f", Y:"#f5b82e", W:"#ffffff", M:"#d88cf5", K:"#23214a", C:"#ffffff", F:"#4a3d8f" }),
+        deepseek: makeSpriteCanvas([
+          "....CCCCCC....",
+          "...OHHHHHHO...",
+          ".GG.HHLHHH.GG.",
+          "..OHSSSSSSHO..",
+          "..OHSEWSEWHO..",
+          "..OHSBSSBSO...",
+          "...OSSSSSO....",
+          "..G.OKCCKO....",
+          ".GG.OKCCKO....",
+          "....OCCCCO....",
+          "....OFOOFO....",
+          "....OOOOOO....",
+        ], { O:"#121a33", C:"#ffffff", H:"#5b94d6", L:"#96c8f8", G:"#2c4278", S:"#ffeae0", E:"#6b6dc4", W:"#ffffff", B:"#ff98b0", K:"#242d54", F:"#242d54" }),
+      };
+
+      const SPRITE_PINE = makeSpriteCanvas([
+        "......O......",
+        ".....OGO.....",
+        "....OGGGO....",
+        "...OGGLGGO...",
+        "....OGGGO....",
+        "...OGGGGGO...",
+        "..OGGGLGGGO..",
+        "...OGGGGGO...",
+        "..OGGGGGGGO..",
+        ".OGGGLGGGGGO.",
+        "..OOOOOOOOO..",
+        ".....OTO.....",
+        ".....OTO.....",
+        "....OOTOO....",
+      ], { O:"#0c1f14", G:"#2d6a4f", L:"#52b788", T:"#6b4423" });
+
+      const SPRITE_SAKURA = makeSpriteCanvas([
+        "...OOOOOOO...",
+        "..OPPPPPPPO..",
+        ".OPPLPPPLPPO.",
+        ".OPPPPPPPPPO.",
+        "..OPPPPPPPPO.",
+        "...OOPPPPOO..",
+        ".....OTO.....",
+        ".....OTO.....",
+        ".....OTO.....",
+        "....OOTOO....",
+      ], { O:"#2b1424", P:"#f472b6", L:"#fbcfe8", T:"#5c3a21" });
+
+      const SPRITE_SUNFLOWER = makeSpriteCanvas([
+        "..OYOYO..",
+        ".OYBBBYO.",
+        ".OYBBBYO.",
+        "..OYOYO..",
+        ".OG.G.GO.",
+        "...OGO...",
+        "...OGO...",
+      ], { O:"#1c1917", Y:"#ffb703", B:"#6b3820", G:"#40916c" });
+
+      // Precompute true contour Wireframe & Manga Ink Line-Art variants for every sprite!
+      const WIRE_CACHE = new Map();
+      const INK_CACHE = new Map();
+      [SPRITE_PINE, SPRITE_SAKURA, SPRITE_SUNFLOWER, ...Object.values(NPC_SPRITES)].forEach((sp) => {
+        WIRE_CACHE.set(sp, makeStyledSprite(sp, "#39d353", "rgba(14, 68, 41, 0.45)"));
+        INK_CACHE.set(sp, makeStyledSprite(sp, "#1c1917", "#faf6ec"));
+      });
+
+      const PIXEL_CIALLO = [
+        "111.1.111.1...1...111...1..",
+        "1...1.1.1.1...1...1.1..111.",
+        "1...1.111.1...1...1.1.11111",
+        "1...1.1.1.1...1...1.1..111.",
+        "111.1.1.1.111.111.111...1..",
+      ];
+
+      // ---------------------------------------------------------------------
+      // Infinite Chunk-Based Procedural Open World Generator!
+      // Spawn chunk (0,0) has Ciallo Plaza; every chunk (cx, cz) streams forever!
+      // ---------------------------------------------------------------------
+      const CHUNK_SIZE = 28;
+      const chunkCache = new Map();
+      const collectedOrbs = new Set();
+      const particles = [];
+
+      // Infinite winding river X-center as a function of Z
+      function riverCenterX(z) {
+        return 16 + Math.sin(z * 0.045 + worldSeed) * 12;
+      }
+
+      const ZONE_NAMES = [
+        "Sakura Woods", "Sunflower Meadow", "Crystal Valley", "Windmill Hills",
+        "Pine Highlands", "Emerald Plains", "Torii Crossing", "Starry Clearing",
+      ];
+
+      function getChunk(cx, cz) {
+        const key = `${cx},${cz}`;
+        if (chunkCache.has(key)) return chunkCache.get(key);
+
+        const objs = [];
+        const landmarks = [];
+        const x0 = cx * CHUNK_SIZE;
+        const z0 = cz * CHUNK_SIZE;
+        const midX = x0 + CHUNK_SIZE * 0.5;
+        const midZ = z0 + CHUNK_SIZE * 0.5;
+
+        const rLand = hash2(cx, cz, worldSeed + 101);
+        let zoneName = ZONE_NAMES[Math.floor(hash2(cx, cz, worldSeed + 202) * ZONE_NAMES.length)];
+
+        if (cx === 0 && cz === 0) {
+          // Spawn Chunk: Handcrafted Ciallo Plaza!
+          zoneName = "Ciallo Plaza";
+          objs.push({ type: "torii", x: 0, z: 6 });
+          objs.push({ type: "cottage", x: -11, z: 12, roof: "#d9534f" });
+          objs.push({ type: "shrine", x: 11, z: 16 });
+          objs.push({ type: "orb", id: "spawn1", x: 0, z: -2 });
+          objs.push({ type: "orb", id: "spawn2", x: 0, z: 12 });
+          landmarks.push({ name: "Ciallo Plaza", x: 0, z: 6, color: "#39d353" });
+        } else {
+          // Infinite procedural landmark per chunk!
+          const lx = midX + (hash2(cx, cz, worldSeed + 31) - 0.5) * 10;
+          const lz = midZ + (hash2(cx, cz, worldSeed + 37) - 0.5) * 10;
+          const inRiver = Math.abs(lx - riverCenterX(lz)) < 5.5;
+
+          if (!inRiver) {
+            if (rLand < 0.28) {
+              const roofs = ["#d9534f", "#e8743b", "#3b82f6", "#6366f1"];
+              const roof = roofs[Math.floor(hash2(cx, cz, worldSeed + 43) * roofs.length)];
+              objs.push({ type: "cottage", x: lx, z: lz, roof });
+              landmarks.push({ name: "Meadow Cottage", x: lx, z: lz, color: roof });
+              zoneName = "Village Outskirts";
+            } else if (rLand < 0.48) {
+              objs.push({ type: "shrine", x: lx, z: lz });
+              landmarks.push({ name: "Crystal Shrine", x: lx, z: lz, color: "#c4b5fd" });
+              zoneName = "Crystal Valley";
+            } else if (rLand < 0.66) {
+              objs.push({ type: "windmill", x: lx, z: lz });
+              landmarks.push({ name: "Starry Windmill", x: lx, z: lz, color: "#6366f1" });
+              zoneName = "Windmill Hills";
+            } else if (rLand < 0.80) {
+              objs.push({ type: "torii", x: lx, z: lz });
+              landmarks.push({ name: "Torii Gate", x: lx, z: lz, color: "#d63b2f" });
+              zoneName = "Torii Crossing";
+            }
+          }
+        }
+
+        // Procedural Pine Trees, Sakura Groves, Sunflowers & Star Tokens across the chunk!
+        const sub = 5; // 5x5 sub-cells inside each 28x28 chunk
+        const step = CHUNK_SIZE / sub;
+        for (let sx = 0; sx < sub; sx++) {
+          for (let sz = 0; sz < sub; sz++) {
+            const gx = cx * sub + sx;
+            const gz = cz * sub + sz;
+            const wx = x0 + (sx + 0.5) * step + (hash2(gx, gz, worldSeed + 5) - 0.5) * 2.6;
+            const wz = z0 + (sz + 0.5) * step + (hash2(gx, gz, worldSeed + 11) - 0.5) * 2.6;
+
+            // Keep main N-S road (x near 0), river, and landmarks clear!
+            if (Math.abs(wx) < 3.4) continue;
+            if (Math.abs(wx - riverCenterX(wz)) < 4.8) continue;
+            if (landmarks.some((lm) => Math.hypot(wx - lm.x, wz - lm.z) < 5.5)) continue;
+            if (cx === 0 && cz === 0 && (Math.hypot(wx + 11, wz - 12) < 5.2 || Math.hypot(wx - 11, wz - 16) < 5.2)) continue;
+
+            const r = hash2(gx, gz, worldSeed + 19);
+            if (r < 0.26) {
+              objs.push({ type: "pine", x: wx, z: wz, scale: 0.85 + hash2(gx, gz, worldSeed + 23) * 0.45 });
+            } else if (r < 0.36) {
+              objs.push({ type: "sakura", x: wx, z: wz, scale: 0.85 + hash2(gx, gz, worldSeed + 29) * 0.4 });
+            } else if (r < 0.52) {
+              objs.push({ type: "flower", x: wx, z: wz });
+            } else if (r > 0.90) {
+              objs.push({ type: "orb", id: `${gx},${gz}`, x: wx, z: wz });
+            }
+          }
+        }
+
+        const chunk = { cx, cz, objs, landmarks, zoneName };
+        chunkCache.set(key, chunk);
+        // Cap cache size so exploring forever stays lightweight
+        if (chunkCache.size > 120) {
+          const firstKey = chunkCache.keys().next().value;
+          chunkCache.delete(firstKey);
+        }
+        return chunk;
+      }
+
+      // 4 Q-Style AI Waifu Companions that roam near the player's region of the infinite world!
+      const NPCS = [
+        { id: "claude",   name: "Claude",   offX: -7, offZ: 9,  x: -7, z: 9,  say: "sunflowers~" },
+        { id: "gpt",      name: "GPT",      offX: 8,  offZ: 12, x: 8,  z: 12, say: "crystal shrine!" },
+        { id: "gemini",   name: "Gemini",   offX: -8, offZ: -6, x: -8, z: -6, say: "ciallo~ ★" },
+        { id: "deepseek", name: "DeepSeek", offX: 9,  offZ: -5, x: 9,  z: -5, say: "white rice!" },
+      ];
+
+      function buildWorld(seed) {
+        chunkCache.clear();
+        collectedOrbs.clear();
+      }
+      buildWorld(worldSeed);
+
+      // ---------------------------------------------------------------------
+      // Camera & Smooth Controls
+      // ---------------------------------------------------------------------
+      const cam = {
+        x: 0, y: 2.2, z: -14,
+        vx: 0, vy: 0, vz: 0,
+        yaw: 0, pitch: -0.04,
+        vyaw: 0, vpitch: 0,
+        bobPhase: 0, grounded: true, fovCur: 178,
+      };
+
+      const keys = {};
+      const autoBtn = document.getElementById("auto-btn");
+      function disableAutoPilot() {
+        if (autoPilot) {
+          autoPilot = false;
+          autoBtn.classList.remove("active");
+          modeStatus.textContent = "manual exploration active";
+        }
+      }
+      function setKey(code, down) {
+        keys[code] = down;
+        if (down) disableAutoPilot();
+        const el = document.querySelector(`.key[data-key="${code}"]`);
+        if (el) el.classList.toggle("active", down);
+      }
+      autoBtn.addEventListener("click", () => {
+        autoPilot = !autoPilot;
+        autoBtn.classList.toggle("active", autoPilot);
+        modeStatus.textContent = autoPilot ? "scenic auto-tour · press WASD to explore" : "manual exploration active";
+        showToast(autoPilot ? "AUTO-TOUR ON" : "MANUAL EXPLORE");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+        const nav = ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","Space","ShiftLeft","ShiftRight","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"];
+        if (nav.includes(e.code)) e.preventDefault();
+        if (e.code === "ArrowUp") setKey("KeyW", true);
+        else if (e.code === "ArrowDown") setKey("KeyS", true);
+        else if (e.code === "ShiftRight") setKey("ShiftLeft", true);
+        else setKey(e.code, true);
+        if (e.key === "1") setRenderMode("pixel");
+        if (e.key === "2") setRenderMode("wireframe");
+        if (e.key === "3") setRenderMode("lineart");
+        if (e.key === "4") setRenderMode("oilpaint");
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowUp") setKey("KeyW", false);
+        else if (e.code === "ArrowDown") setKey("KeyS", false);
+        else if (e.code === "ShiftRight") setKey("ShiftLeft", false);
+        else setKey(e.code, false);
+      });
+      document.querySelectorAll(".key[data-key]").forEach((el) => {
+        const code = el.dataset.key;
+        el.addEventListener("pointerdown", () => setKey(code, true));
+        el.addEventListener("pointerup", () => setKey(code, false));
+        el.addEventListener("pointerleave", () => setKey(code, false));
+      });
+
+      let dragging = false, lastMX = 0, lastMY = 0;
+      canvas.addEventListener("pointerdown", (e) => { dragging = true; lastMX = e.clientX; lastMY = e.clientY; disableAutoPilot(); winEl.focus(); });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+        lastMX = e.clientX; lastMY = e.clientY;
+        cam.vyaw += dx * 0.018; cam.vpitch -= dy * 0.012;
+      });
+      window.addEventListener("pointerup", () => { dragging = false; });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        baseFov = Math.max(125, Math.min(245, baseFov - e.deltaY * 0.12));
+      }, { passive: false });
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1300);
+      }
+      const MODE_ORDER = ["pixel", "wireframe", "lineart", "oilpaint"];
+      const MODE_LABELS = { pixel: "PIXEL", wireframe: "WIRE", lineart: "LINE ART", oilpaint: "VAN GOGH" };
+      const TIME_ORDER = ["meadow", "sunset", "starry", "cyber"];
+      let lastTimeSwitch = performance.now();
+
+      function setRenderMode(mode, silent = false) {
+        renderMode = mode;
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+        if (!silent) showToast(`MODE :: ${MODE_LABELS[mode] || mode.toUpperCase()}`);
+      }
+
+      function setBiome(b, silent = false) {
+        biomeKey = b;
+        lastTimeSwitch = performance.now();
+        document.querySelectorAll("[data-biome]").forEach((btn) => btn.classList.toggle("active", btn.dataset.biome === b));
+        if (!silent) showToast(`TIME :: ${b.toUpperCase()}`);
+      }
+      document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setRenderMode(b.dataset.mode)));
+      document.querySelectorAll("[data-biome]").forEach((b) => b.addEventListener("click", () => setBiome(b.dataset.biome)));
+
+      // Automatically cycle Day -> Sunset -> Starry -> Cyber every 10s,
+      // and rotate MODE (Pixel -> Wire -> Line Art -> Oil Paint) each new in-game day!
+      setInterval(() => {
+        if (performance.now() - lastTimeSwitch >= 10000) {
+          const nextIdx = (TIME_ORDER.indexOf(biomeKey) + 1) % TIME_ORDER.length;
+          if (nextIdx === 0) {
+            const nextMode = MODE_ORDER[(MODE_ORDER.indexOf(renderMode) + 1) % MODE_ORDER.length];
+            setRenderMode(nextMode, true);
+            setBiome(TIME_ORDER[0], true);
+            showToast(`NEW DAY :: ${MODE_LABELS[nextMode]}`);
+          } else {
+            setBiome(TIME_ORDER[nextIdx]);
+          }
+        }
+      }, 250);
+
+      const promptInput = document.getElementById("prompt-input");
+      function applyPrompt() {
+        const txt = (promptInput.value || "").trim().toLowerCase();
+        if (!txt) worldSeed = Math.floor(Math.random() * 9999);
+        else {
+          let h = 0;
+          for (let i = 0; i < txt.length; i++) h = (h * 31 + txt.charCodeAt(i)) | 0;
+          worldSeed = Math.abs(h) % 9999;
+          if (txt.includes("cyber") || txt.includes("neon")) setBiome("cyber");
+          else if (txt.includes("sunset") || txt.includes("dusk")) setBiome("sunset");
+          else if (txt.includes("star") || txt.includes("night")) setBiome("starry");
+          else if (txt.includes("day") || txt.includes("meadow")) setBiome("meadow");
+        }
+        buildWorld(worldSeed);
+        showToast(`NEW WORLD #${worldSeed}`);
+        promptInput.blur();
+      }
+      document.getElementById("prompt-btn").addEventListener("click", applyPrompt);
+      promptInput.addEventListener("keydown", (e) => { if (e.key === "Enter") applyPrompt(); });
+
+      // ---------------------------------------------------------------------
+      // 3D Projection (Dot-product exact with forward=(sinY,cosY), right=(cosY,-sinY)!)
+      // ---------------------------------------------------------------------
+      function project(wx, wy, wz, eyeY) {
+        const dx = wx - cam.x, dy = wy - eyeY, dz = wz - cam.z;
+        const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+        const rx = dx * cosY - dz * sinY;   // right axis
+        const rz0 = dx * sinY + dz * cosY;  // forward axis
+        const cp = Math.cos(-cam.pitch), sp = Math.sin(-cam.pitch);
+        const ry = dy * cp - rz0 * sp;
+        const rz = dy * sp + rz0 * cp;
+        if (rz <= 0.35) return null;
+        return {
+          sx: Math.round(PW * 0.5 + (rx / rz) * cam.fovCur),
+          sy: Math.round(PH * 0.54 - (ry / rz) * cam.fovCur),
+          z: rz,
+          scale: cam.fovCur / rz,
+        };
+      }
+
+      function shadeHex(hex, factor) {
+        const c = hex.replace("#", "");
+        const r = Math.min(255, Math.floor(parseInt(c.slice(0, 2), 16) * factor));
+        const g = Math.min(255, Math.floor(parseInt(c.slice(2, 4), 16) * factor));
+        const b = Math.min(255, Math.floor(parseInt(c.slice(4, 6), 16) * factor));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function addBox(out, cx, cy, cz, sx, sy, sz, color, eyeY) {
+        const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+        const verts = [
+          [cx - hx, cy - hy, cz - hz], [cx + hx, cy - hy, cz - hz],
+          [cx + hx, cy + hy, cz - hz], [cx - hx, cy + hy, cz - hz],
+          [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz],
+          [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz],
+        ];
+        const proj = verts.map(([x, y, z]) => project(x, y, z, eyeY));
+        if (proj.some((p) => !p)) return;
+        const faces = [
+          { idx: [0, 1, 2, 3], shade: 0.88, norm: "#60a5fa" },
+          { idx: [5, 4, 7, 6], shade: 0.70, norm: "#3b82f6" },
+          { idx: [4, 0, 3, 7], shade: 0.78, norm: "#f472b6" },
+          { idx: [1, 5, 6, 2], shade: 0.95, norm: "#fb7185" },
+          { idx: [3, 2, 6, 7], shade: 1.12, norm: "#4ade80" },
+        ];
+        for (const f of faces) {
+          const pts = f.idx.map((i) => proj[i]);
+          const avgZ = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) * 0.25;
+          const ax = pts[1].sx - pts[0].sx, ay = pts[1].sy - pts[0].sy;
+          const bx = pts[2].sx - pts[0].sx, by = pts[2].sy - pts[0].sy;
+          if (ax * by - ay * bx > 0 && renderMode !== "wireframe") continue;
+          out.push({ type: "poly", z: avgZ, pts, color, shade: f.shade, norm: f.norm });
+        }
+      }
+
+      // Pitched Roof Pyramid/Prism for cozy cottages!
+      function addRoof(out, cx, baseY, cz, w, h, d, color, eyeY) {
+        const hw = w * 0.5, hd = d * 0.5;
+        const v = [
+          [cx - hw, baseY, cz - hd], [cx + hw, baseY, cz - hd],
+          [cx + hw, baseY, cz + hd], [cx - hw, baseY, cz + hd],
+          [cx, baseY + h, cz],
+        ].map(([x, y, z]) => project(x, y, z, eyeY));
+        if (v.some((p) => !p)) return;
+        const tris = [
+          { idx: [0, 1, 4], shade: 1.05 },
+          { idx: [1, 2, 4], shade: 0.90 },
+          { idx: [2, 3, 4], shade: 0.72 },
+          { idx: [3, 0, 4], shade: 0.82 },
+        ];
+        for (const tr of tris) {
+          const pts = tr.idx.map((i) => v[i]);
+          const avgZ = (pts[0].z + pts[1].z + pts[2].z) / 3;
+          out.push({ type: "poly", z: avgZ, pts, color, shade: tr.shade, norm: "#f59e0b" });
+        }
+      }
+
+      function addGroundQuad(out, x1, z1, x2, z2, y, color, eyeY) {
+        const pts = [
+          project(x1, y, z1, eyeY), project(x2, y, z1, eyeY),
+          project(x2, y, z2, eyeY), project(x1, y, z2, eyeY),
+        ];
+        if (pts.some((p) => !p)) return;
+        const avgZ = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) * 0.25;
+        out.push({ type: "ground", z: avgZ, pts, color });
+      }
+
+      function drawPixelStar(sx, sy, sz, col) {
+        const s = Math.max(1, Math.round(sz));
+        ctx.fillStyle = col;
+        ctx.fillRect(sx - s, sy - s, s * 2 + 1, s * 2 + 1);
+        ctx.fillRect(sx, sy - s * 2, 1, s * 4 + 1);
+        ctx.fillRect(sx - s * 2, sy, s * 4 + 1, 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+
+      // ---------------------------------------------------------------------
+      // Main 60 FPS Open-World Loop
+      // ---------------------------------------------------------------------
+      let lastTime = performance.now();
+      const VIEW_DIST = 62;
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now / 1000;
+
+        // 1. Update Camera Physics
+        const turnInput = (keys["ArrowRight"] || keys["KeyE"] ? 1 : 0) - (keys["ArrowLeft"] || keys["KeyQ"] ? 1 : 0);
+        if (turnInput !== 0) cam.vyaw += turnInput * 11.5 * dt;
+
+        if (autoPilot) {
+          // Scenic circular village tour around Ciallo Plaza!
+          const ang = t * 0.22;
+          const tx = Math.sin(ang) * 16;
+          const tz = Math.cos(ang) * 16;
+          cam.x += (tx - cam.x) * dt * 1.5;
+          cam.z += (tz - cam.z) * dt * 1.5;
+          const targetYaw = Math.atan2(-cam.x, 4 - cam.z);
+          cam.yaw = targetYaw;
+          cam.pitch = -0.05;
+        } else {
+          cam.yaw += cam.vyaw * dt;
+          cam.pitch = Math.max(-0.42, Math.min(0.36, cam.pitch + cam.vpitch * dt));
+          const dampRot = Math.exp(-10.5 * dt);
+          cam.vyaw *= dampRot; cam.vpitch *= dampRot;
+
+          const sprint = !!keys["ShiftLeft"];
+          const maxSpeed = sprint ? 18.0 : 11.0;
+          const accel = sprint ? 56.0 : 40.0;
+          let mx = 0, mz = 0;
+          if (keys["KeyW"]) mz += 1;
+          if (keys["KeyS"]) mz -= 1;
+          if (keys["KeyD"]) mx += 1;
+          if (keys["KeyA"]) mx -= 1;
+          if (mx !== 0 || mz !== 0) {
+            const len = Math.hypot(mx, mz); mx /= len; mz /= len;
+            // forward = (sinY, cosY), right = (cosY, -sinY) — matches project() 100%!
+            const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+            const wx = mz * sinY + mx * cosY;
+            const wz = mz * cosY - mx * sinY;
+            cam.vx += wx * accel * dt;
+            cam.vz += wz * accel * dt;
+            const spd = Math.hypot(cam.vx, cam.vz);
+            if (spd > maxSpeed) { cam.vx = (cam.vx / spd) * maxSpeed; cam.vz = (cam.vz / spd) * maxSpeed; }
+          } else {
+            const fr = Math.exp(-9.0 * dt);
+            cam.vx *= fr; cam.vz *= fr;
+          }
+          // Unlimited infinite world — no boundary clamps!
+          cam.x += cam.vx * dt;
+          cam.z += cam.vz * dt;
+
+          const targetFov = baseFov - (sprint && (mx !== 0 || mz !== 0) ? 15 : 0);
+          cam.fovCur += (targetFov - cam.fovCur) * Math.min(1, dt * 8);
+        }
+
+        if (keys["Space"]) {
+          if (cam.grounded) { cam.vy = 8.4; cam.grounded = false; }
+          else if (cam.y < 10.5) { cam.vy = Math.min(5.2, cam.vy + 22.0 * dt); }
+        }
+        cam.vy -= 17.5 * dt;
+        cam.y += cam.vy * dt;
+        if (cam.y <= 2.2) { cam.y = 2.2; cam.vy = 0; cam.grounded = true; }
+
+        const horizSpd = Math.hypot(cam.vx, cam.vz);
+        if (cam.grounded && horizSpd > 0.6) cam.bobPhase += dt * (horizSpd * 0.95);
+        const eyeY = cam.y + ((cam.grounded && horizSpd > 0.6) ? Math.sin(cam.bobPhase) * 0.08 : 0);
+
+        const biome = BIOMES[biomeKey];
+        const horizonY = Math.round(PH * 0.54 + Math.tan(cam.pitch) * cam.fovCur);
+
+        // 2. Sky Rendering (Pixel / Wireframe / Line Art Sketch / Van Gogh Starry Night!)
+        const skyH = Math.max(12, horizonY);
+        if (renderMode === "lineart") {
+          ctx.fillStyle = "#f5f0e4";
+          ctx.fillRect(0, 0, PW, PH);
+          ctx.fillStyle = "#e3dac8";
+          for (let y = 4; y < skyH; y += 6) {
+            for (let x = (y % 12); x < PW; x += 14) ctx.fillRect(x, y, 5, 1);
+          }
+          ctx.fillStyle = "#1c1917";
+          ctx.fillRect(0, horizonY, PW, 1);
+        } else if (renderMode === "oilpaint") {
+          // VAN GOGH "STARRY NIGHT" SWIRLING IMPASTO SKY!
+          const vgSky = ["#091638", "#10285e", "#193e87", "#2358ab", "#2f72bd"];
+          const bh = Math.ceil(skyH / vgSky.length);
+          for (let b = 0; b < vgSky.length; b++) {
+            ctx.fillStyle = vgSky[b];
+            ctx.fillRect(0, b * bh, PW, bh);
+          }
+          // Flowing horizontal wave-strokes of cobalt, cerulean & pale gold across the sky
+          const waveCols = ["#1b4d9c", "#3b82c4", "#70b5e8", "#f4d35e", "#0e2252"];
+          for (let y = 3; y < skyH - 2; y += 4) {
+            for (let x = 0; x < PW; x += 10) {
+              const wy = Math.round(y + Math.sin(x * 0.055 + y * 0.12 + cam.yaw * 2.5) * 3.5);
+              ctx.fillStyle = waveCols[(x + y) % waveCols.length];
+              ctx.fillRect(x, wy, 7, 2);
+            }
+          }
+          // 3 Iconic Swirling Starry-Night Vortex Eddies!
+          const swirls = [
+            { u: 0.24, y: Math.max(18, skyH * 0.42), r: 19, dir: 1 },
+            { u: 0.54, y: Math.max(20, skyH * 0.36), r: 23, dir: -1 },
+            { u: 0.80, y: Math.max(18, skyH * 0.46), r: 17, dir: 1 },
+          ];
+          const swirlCols = ["#7cc4fa", "#3b82c4", "#ffe066", "#f4a261", "#cfe8ff"];
+          for (let si = 0; si < swirls.length; si++) {
+            const sw = swirls[si];
+            const cx = Math.round((((sw.u - cam.yaw * 0.24) % 1 + 1) % 1) * PW);
+            const cy = Math.round(sw.y);
+            for (let k = 0; k < 44; k++) {
+              const frac = k / 44;
+              const ang = frac * Math.PI * 5.2 * sw.dir + t * 0.45 * sw.dir + si;
+              const rad = 2 + frac * sw.r;
+              const px = Math.round(cx + Math.cos(ang) * rad * 1.35);
+              const py = Math.round(cy + Math.sin(ang) * rad * 0.72);
+              if (py < 1 || py >= skyH) continue;
+              ctx.fillStyle = swirlCols[k % swirlCols.length];
+              ctx.fillRect(px, py, 4, 2);
+            }
+          }
+          // Radiant Van Gogh Stars with Concentric Glowing Golden Halos!
+          for (let i = 0; i < 8; i++) {
+            const sx = Math.round((((hash2(i, 5, worldSeed) * 1.8 - cam.yaw * 0.24) % 1 + 1) % 1) * PW);
+            const sy = Math.max(8, Math.round(hash2(i, 9, worldSeed) * (skyH - 14)));
+            // Outer dashed golden halo ring
+            for (let a = 0; a < 10; a++) {
+              const ang = a * (Math.PI / 5) + t * 0.3 + i;
+              ctx.fillStyle = (a % 2 === 0) ? "#f4d35e" : "#8ecae6";
+              ctx.fillRect(Math.round(sx + Math.cos(ang) * 7), Math.round(sy + Math.sin(ang) * 6), 3, 2);
+            }
+            // Inner warm ochre ring + bright core
+            ctx.fillStyle = "#ffb703";
+            ctx.fillRect(sx - 3, sy - 3, 7, 7);
+            ctx.fillStyle = "#fff8d6";
+            ctx.fillRect(sx - 1, sy - 1, 3, 3);
+          }
+        } else {
+          const bands = renderMode === "wireframe" ? ["#020704","#030d06","#051409","#071c0d","#092411"] : biome.sky;
+          const bh = Math.ceil(skyH / bands.length);
+          for (let b = 0; b < bands.length; b++) {
+            ctx.fillStyle = bands[b];
+            ctx.fillRect(0, b * bh, PW, bh);
+            if (b > 0) for (let x = (b % 2); x < PW; x += 2) ctx.fillRect(x, b * bh - 1, 1, 1);
+          }
+        }
+
+        // Sun / Van Gogh Radiant Crescent Moon
+        const sunX = Math.round((((0.5 - cam.yaw * 0.24) % 1 + 1) % 1) * PW);
+        const sunY = Math.max(14, Math.round(horizonY - 26));
+        if (renderMode === "lineart") {
+          ctx.fillStyle = "#1c1917";
+          for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= 52 && d2 >= 36) ctx.fillRect(sunX + dx, sunY + dy, 1, 1);
+          }
+        } else if (renderMode === "oilpaint") {
+          // Iconic glowing concentric-ring Van Gogh golden moon!
+          for (let ring = 2; ring >= 1; ring--) {
+            const r = ring * 6 + 6;
+            for (let a = 0; a < 14; a++) {
+              const ang = a * (Math.PI * 2 / 14) + t * 0.25 * (ring === 1 ? 1 : -1);
+              ctx.fillStyle = ring === 1 ? "#ffd166" : "#f4a261";
+              ctx.fillRect(Math.round(sunX + Math.cos(ang) * r), Math.round(sunY + Math.sin(ang) * r), 4, 2);
+            }
+          }
+          ctx.fillStyle = "#ffbe0b";
+          for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+            if (dx * dx + dy * dy <= 52) ctx.fillRect(sunX + dx, sunY + dy, 1, 1);
+          }
+          ctx.fillStyle = "#fff3b0";
+          ctx.fillRect(sunX - 3, sunY - 3, 6, 6);
+        } else {
+          ctx.fillStyle = renderMode === "wireframe" ? "#39d353" : biome.sun;
+          for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+            if (dx * dx + dy * dy <= 52 && !(renderMode === "wireframe" && dx * dx + dy * dy < 36)) {
+              ctx.fillRect(sunX + dx, sunY + dy, 1, 1);
+            }
+          }
+        }
+
+        // Drifting Pixel Clouds (or stars at night; skipped in Van Gogh since sky has full swirls & star halos!)
+        if (renderMode === "oilpaint") {
+          // Swirls & radiant stars already fill the Van Gogh sky
+        } else if (biomeKey === "starry" || biomeKey === "cyber" || renderMode === "wireframe") {
+          ctx.fillStyle = renderMode === "wireframe" ? "#39d353" : (renderMode === "lineart" ? "#1c1917" : "#ffffff");
+          for (let i = 0; i < 38; i++) {
+            const sx = Math.floor((((hash2(i, 1, worldSeed) * 2.5 - cam.yaw * 0.3) % 1 + 1) % 1) * PW);
+            const sy = Math.floor(hash2(i, 2, worldSeed) * Math.max(12, horizonY - 8));
+            if (Math.sin(t * 2.2 + i) > -0.2) ctx.fillRect(sx, sy, 1, 1);
+          }
+        } else if (renderMode === "lineart") {
+          ctx.strokeStyle = "#1c1917";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 6; i++) {
+            const cx = Math.floor((((i * 0.19 + t * 0.008 - cam.yaw * 0.18) % 1 + 1) % 1) * (PW + 40) - 20);
+            const cy = Math.max(8, Math.round(horizonY - 34 + (i % 3) * 8));
+            ctx.strokeRect(cx, cy, 18, 4);
+            ctx.strokeRect(cx + 4, cy - 3, 10, 3);
+          }
+        } else {
+          ctx.fillStyle = biome.cloud;
+          for (let i = 0; i < 6; i++) {
+            const cx = Math.floor((((i * 0.19 + t * 0.008 - cam.yaw * 0.18) % 1 + 1) % 1) * (PW + 40) - 20);
+            const cy = Math.max(8, Math.round(horizonY - 34 + (i % 3) * 8));
+            ctx.fillRect(cx, cy, 18, 4);
+            ctx.fillRect(cx + 4, cy - 3, 10, 3);
+          }
+        }
+
+        // Parallax Distant Mountain Silhouette!
+        if (renderMode === "lineart" || renderMode === "wireframe") {
+          ctx.fillStyle = renderMode === "lineart" ? "#1c1917" : "#39d353";
+          for (let layer = 0; layer < 2; layer++) {
+            const speed = layer === 0 ? 0.25 : 0.42;
+            const maxH = layer === 0 ? 20 : 12;
+            for (let x = 0; x < PW; x += 2) {
+              const a = (x / PW) * Math.PI * 4 + cam.yaw * speed * Math.PI * 2 + layer * 2.1;
+              const mh = Math.max(2, Math.round((Math.sin(a) * 0.5 + Math.sin(a * 2.3) * 0.3 + 0.85) * maxH * 0.55));
+              ctx.fillRect(x, horizonY - mh, 2, 1);
+              if (layer === 1 && x % 8 === 0) ctx.fillRect(x, horizonY - mh + 2, 1, Math.max(1, mh - 3));
+            }
+          }
+        } else if (renderMode === "oilpaint") {
+          // Deep Prussian-blue & ultramarine rolling Van Gogh hills with luminous rim strokes!
+          for (let layer = 0; layer < 2; layer++) {
+            const speed = layer === 0 ? 0.25 : 0.42;
+            const maxH = layer === 0 ? 22 : 13;
+            for (let x = 0; x < PW; x += 3) {
+              const a = (x / PW) * Math.PI * 4 + cam.yaw * speed * Math.PI * 2 + layer * 2.1;
+              const mh = Math.max(2, Math.round((Math.sin(a) * 0.5 + Math.sin(a * 2.3) * 0.3 + 0.85) * maxH * 0.55));
+              ctx.fillStyle = layer === 0 ? "#0e224d" : "#08142e";
+              ctx.fillRect(x, horizonY - mh, 3, mh + 1);
+              // Bright cerulean / golden-ochre impasto ridge brushstroke!
+              ctx.fillStyle = layer === 0 ? "#4a90d9" : "#2d6a6a";
+              ctx.fillRect(x, horizonY - mh, 3, 2);
+            }
+          }
+        } else if (renderMode !== "wireframe") {
+          for (let layer = 0; layer < 2; layer++) {
+            ctx.fillStyle = layer === 0 ? biome.mtnFar : biome.mtnNear;
+            const speed = layer === 0 ? 0.25 : 0.42;
+            const maxH = layer === 0 ? 20 : 12;
+            for (let x = 0; x < PW; x += 2) {
+              const a = (x / PW) * Math.PI * 4 + cam.yaw * speed * Math.PI * 2 + layer * 2.1;
+              const mh = Math.max(2, Math.round((Math.sin(a) * 0.5 + Math.sin(a * 2.3) * 0.3 + 0.85) * maxH * 0.55));
+              ctx.fillRect(x, horizonY - mh, 2, mh + 1);
+            }
+          }
+        }
+
+        // 3. Meadow Ground Plane
+        if (renderMode === "lineart") {
+          ctx.fillStyle = "#efe9db";
+          ctx.fillRect(0, Math.max(0, horizonY + 1), PW, PH);
+          ctx.fillStyle = "#cfc5b0";
+          for (let y = Math.max(0, horizonY + 5); y < PH; y += 7) {
+            for (let x = (y * 3) % 16; x < PW; x += 18) ctx.fillRect(x, y, 6, 1);
+          }
+        } else if (renderMode === "oilpaint") {
+          // Van Gogh Golden Wheatfield & Deep Viridian/Prussian Impasto Ground!
+          ctx.fillStyle = "#1a3b2e";
+          ctx.fillRect(0, Math.max(0, horizonY), PW, PH);
+          const fieldCols = ["#24523b", "#3a7d44", "#c9972c", "#e6b843", "#122a40"];
+          for (let y = Math.max(0, horizonY + 1); y < PH; y += 3) {
+            for (let x = 0; x < PW; x += 9) {
+              const shift = Math.round(Math.sin(x * 0.08 + y * 0.2 - cam.yaw * 3.0) * 2);
+              ctx.fillStyle = fieldCols[(x + y * 3) % fieldCols.length];
+              ctx.fillRect(x + shift, y, 7, 2);
+            }
+          }
+        } else {
+          ctx.fillStyle = renderMode === "wireframe" ? "#030a05" : biome.ground;
+          ctx.fillRect(0, Math.max(0, horizonY), PW, PH);
+          // Glowing emerald 3D perspective wireframe grid in Wire mode!
+          if (renderMode === "wireframe") {
+            const gx0 = Math.floor(cam.x / 4) * 4;
+            const gz0 = Math.floor(cam.z / 4) * 4;
+            ctx.strokeStyle = "#16592b";
+            ctx.lineWidth = 1;
+            for (let i = -11; i <= 11; i++) {
+              const p1 = project(gx0 + i * 4, 0, gz0 - 44, eyeY);
+              const p2 = project(gx0 + i * 4, 0, gz0 + 44, eyeY);
+              if (p1 && p2) { ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke(); }
+              const q1 = project(gx0 - 44, 0, gz0 + i * 4, eyeY);
+              const q2 = project(gx0 + 44, 0, gz0 + i * 4, eyeY);
+              if (q1 && q2) { ctx.beginPath(); ctx.moveTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.stroke(); }
+            }
+          }
+        }
+
+        // Collect ground paths, river, 3D buildings, trees, NPCs, & tokens!
+        const groundList = [];
+        const drawList = [];
+
+        // Infinite North-South village road (x near 0) & winding sparkling blue river!
+        const zStart = Math.floor((cam.z - 54) / 6) * 6;
+        const zEnd = zStart + 114;
+        for (let seg = zStart; seg <= zEnd; seg += 6) {
+          addGroundQuad(groundList, -2.4, seg, 2.4, seg + 6, 0.02, biome.path, eyeY);
+          const rx1 = riverCenterX(seg);
+          const wCol = (Math.floor(t * 2 + seg) % 2 === 0) ? biome.water : biome.waterHi;
+          addGroundQuad(groundList, rx1 - 3.6, seg, rx1 + 3.6, seg + 6, 0.03, biome.water, eyeY);
+          addGroundQuad(groundList, rx1 - 1.2, seg + 1.5, rx1 + 1.2, seg + 3.0, 0.04, wCol, eyeY);
+        }
+        // Infinite East-West crossroad at z = 6
+        const xStart = Math.floor((cam.x - 54) / 6) * 6;
+        const xEnd = xStart + 114;
+        for (let seg = xStart; seg <= xEnd; seg += 6) {
+          addGroundQuad(groundList, seg, 3.8, seg + 6, 8.2, 0.02, biome.path, eyeY);
+        }
+
+        groundList.sort((a, b) => b.z - a.z);
+        for (const g of groundList) {
+          ctx.beginPath();
+          ctx.moveTo(g.pts[0].sx, g.pts[0].sy);
+          for (let i = 1; i < g.pts.length; i++) ctx.lineTo(g.pts[i].sx, g.pts[i].sy);
+          ctx.closePath();
+          if (renderMode === "wireframe") {
+            ctx.fillStyle = "rgba(57,211,83,0.14)"; ctx.fill();
+            ctx.strokeStyle = "#39d353"; ctx.stroke();
+          } else if (renderMode === "lineart") {
+            ctx.fillStyle = "#faf6ec"; ctx.fill();
+            ctx.strokeStyle = "#44403c"; ctx.stroke();
+          } else {
+            ctx.fillStyle = g.color; ctx.fill();
+          }
+        }
+
+        // 4. Stream All Infinite Open-World Chunks Around Camera!
+        const camCX = Math.floor(cam.x / CHUNK_SIZE);
+        const camCZ = Math.floor(cam.z / CHUNK_SIZE);
+        const nearbyLandmarks = [];
+        const curChunk = getChunk(camCX, camCZ);
+
+        for (let dcx = -2; dcx <= 2; dcx++) {
+          for (let dcz = -2; dcz <= 2; dcz++) {
+            const ch = getChunk(camCX + dcx, camCZ + dcz);
+            for (const lm of ch.landmarks) nearbyLandmarks.push(lm);
+            for (const obj of ch.objs) {
+              const dist = Math.hypot(obj.x - cam.x, obj.z - cam.z);
+              if (dist > VIEW_DIST || dist < 2.2) continue;
+
+              if (obj.type === "torii") {
+                const red = "#d63b2f";
+                addBox(drawList, obj.x - 2.6, 2.2, obj.z, 0.55, 4.4, 0.55, red, eyeY);
+                addBox(drawList, obj.x + 2.6, 2.2, obj.z, 0.55, 4.4, 0.55, red, eyeY);
+                addBox(drawList, obj.x, 4.3, obj.z, 7.0, 0.45, 0.7, red, eyeY);
+                addBox(drawList, obj.x, 4.65, obj.z, 7.6, 0.28, 0.85, "#1f242c", eyeY);
+                addBox(drawList, obj.x, 3.4, obj.z, 5.8, 0.32, 0.45, red, eyeY);
+              } else if (obj.type === "cottage") {
+                addBox(drawList, obj.x, 1.5, obj.z, 4.6, 3.0, 4.2, biome.wall, eyeY);
+                addRoof(drawList, obj.x, 3.0, obj.z, 5.4, 2.4, 5.0, obj.roof || biome.roof, eyeY);
+                addBox(drawList, obj.x - 1.2, 1.6, obj.z - 2.15, 0.9, 0.9, 0.12, biome.win, eyeY);
+                addBox(drawList, obj.x + 1.1, 1.0, obj.z - 2.15, 1.0, 2.0, 0.12, "#6b4423", eyeY);
+              } else if (obj.type === "shrine") {
+                addBox(drawList, obj.x, 0.4, obj.z, 5.0, 0.8, 5.0, "#cbd5e1", eyeY);
+                addBox(drawList, obj.x, 1.05, obj.z, 3.2, 0.5, 3.2, "#e2e8f0", eyeY);
+                addBox(drawList, obj.x, 2.4, obj.z, 1.4, 2.2, 1.4, "#c4b5fd", eyeY);
+                addRoof(drawList, obj.x, 3.5, obj.z, 1.4, 1.0, 1.4, "#e0d7ff", eyeY);
+              } else if (obj.type === "windmill") {
+                addBox(drawList, obj.x, 3.0, obj.z, 3.0, 6.0, 3.0, "#e2e8f0", eyeY);
+                addRoof(drawList, obj.x, 6.0, obj.z, 3.6, 2.0, 3.6, "#6366f1", eyeY);
+                const bx = obj.x, by = 4.8, bz = obj.z + 1.65;
+                addBox(drawList, bx, by, bz, 0.5, 0.5, 0.25, "#6b4423", eyeY);
+                for (let k = 0; k < 4; k++) {
+                  const a = t * 1.4 + k * (Math.PI * 0.5);
+                  addBox(drawList, bx + Math.cos(a) * 1.1, by + Math.sin(a) * 1.1, bz, 0.45, 0.45, 0.18, "#ffe066", eyeY);
+                }
+              } else if (obj.type === "pine" || obj.type === "sakura") {
+                const p = project(obj.x, 0, obj.z, eyeY);
+                if (p) {
+                  drawList.push({
+                    type: "sprite",
+                    sprite: obj.type === "pine" ? SPRITE_PINE : SPRITE_SAKURA,
+                    z: p.z, sx: p.sx, sy: p.sy,
+                    h: p.scale * 4.4 * obj.scale,
+                  });
+                }
+              } else if (obj.type === "flower") {
+                const p = project(obj.x, 0, obj.z, eyeY);
+                if (p) drawList.push({ type: "sprite", sprite: SPRITE_SUNFLOWER, z: p.z, sx: p.sx, sy: p.sy, h: p.scale * 1.35 });
+              } else if (obj.type === "orb" && !collectedOrbs.has(obj.id)) {
+                const oy = 1.5 + Math.sin(t * 3.5 + obj.x) * 0.3;
+                if (dist < 2.6 && Math.abs(cam.y - oy) < 2.6) {
+                  collectedOrbs.add(obj.id);
+                  tokenCount++;
+                  telTokens.textContent = tokenCount;
+                  showToast(`✦ +1 STAR TOKEN (${tokenCount})`);
+                  for (let k = 0; k < 12; k++) {
+                    particles.push({
+                      x: obj.x, y: oy, z: obj.z,
+                      vx: (Math.random() - 0.5) * 6, vy: Math.random() * 5, vz: (Math.random() - 0.5) * 6,
+                      life: 1.0, color: biome.sun,
+                    });
+                  }
+                } else {
+                  const p = project(obj.x, oy, obj.z, eyeY);
+                  if (p) drawList.push({ type: "orb", z: p.z, sx: p.sx, sy: p.sy, scale: p.scale, color: biome.sun });
+                }
+              }
+            }
+          }
+        }
+
+        // 5. Living Q-Style AI Waifu Companions Exploring Near Your Current Region!
+        const regionBaseX = camCX * CHUNK_SIZE + CHUNK_SIZE * 0.5;
+        const regionBaseZ = camCZ * CHUNK_SIZE + CHUNK_SIZE * 0.5;
+        for (let i = 0; i < NPCS.length; i++) {
+          const npc = NPCS[i];
+          const anchorX = (camCX === 0 && camCZ === 0) ? npc.offX : regionBaseX + npc.offX;
+          const anchorZ = (camCX === 0 && camCZ === 0) ? npc.offZ : regionBaseZ + npc.offZ;
+          npc.x = anchorX + Math.sin(t * 0.65 + i * 1.7) * 2.8;
+          npc.z = anchorZ + Math.cos(t * 0.52 + i * 2.1) * 2.8;
+          const dist = Math.hypot(npc.x - cam.x, npc.z - cam.z);
+          if (dist > VIEW_DIST || dist < 1.5) continue;
+          const hop = Math.abs(Math.sin(t * 5.2 + i)) * 0.16;
+          const p = project(npc.x, hop, npc.z, eyeY);
+          if (p) {
+            drawList.push({
+              type: "npc",
+              sprite: NPC_SPRITES[npc.id],
+              name: npc.name,
+              say: dist < 11 ? npc.say : null,
+              z: p.z, sx: p.sx, sy: p.sy,
+              h: p.scale * 2.3,
+            });
+          }
+        }
+
+        // Floating Pixel-Matrix "CIALLO ★" Beacon above Ciallo Plaza Torii Gate!
+        const beaconP = project(0, 6.2 + Math.round(Math.sin(t * 2.2) * 2) * 0.14, 6, eyeY);
+        if (beaconP && beaconP.z < VIEW_DIST) {
+          drawList.push({ type: "beacon", z: beaconP.z, sx: beaconP.sx, sy: beaconP.sy, scale: beaconP.scale });
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+          pt.vy -= 9 * dt; pt.life -= dt * 1.6;
+          if (pt.life <= 0) { particles.splice(i, 1); continue; }
+          const pr = project(pt.x, pt.y, pt.z, eyeY);
+          if (pr) drawList.push({ type: "part", z: pr.z, sx: pr.sx, sy: pr.sy, color: pt.color });
+        }
+
+        // 6. Painter Sort & Render!
+        drawList.sort((a, b) => b.z - a.z);
+        for (const item of drawList) {
+          if (item.type === "poly") {
+            ctx.beginPath();
+            ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
+            for (let i = 1; i < item.pts.length; i++) ctx.lineTo(item.pts[i].sx, item.pts[i].sy);
+            ctx.closePath();
+            if (renderMode === "wireframe") {
+              ctx.fillStyle = "rgba(14, 68, 41, 0.32)"; ctx.fill();
+              ctx.strokeStyle = "#39d353"; ctx.stroke();
+            } else if (renderMode === "lineart") {
+              // Crisp manga ink line art with subtle warm paper shading!
+              ctx.fillStyle = item.shade > 0.9 ? "#faf6ec" : "#ebe4d5";
+              ctx.fill();
+              ctx.strokeStyle = "#1c1917";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            } else if (renderMode === "oilpaint") {
+              // Dramatic Van Gogh Cobalt-Blue shadow + Golden-Ochre sunlit impasto strokes!
+              const vgFill = item.shade > 0.92 ? "#e9c46a" : (item.shade > 0.80 ? shadeHex(item.color, 1.15) : "#1d3557");
+              ctx.fillStyle = vgFill;
+              ctx.fill();
+              ctx.strokeStyle = "#0b1936"; // bold Prussian-blue painterly outline!
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.lineWidth = 1;
+              // Layered thick impasto paint dabs across the face!
+              const mx = Math.round(item.pts.reduce((s, p) => s + p.sx, 0) / item.pts.length);
+              const my = Math.round(item.pts.reduce((s, p) => s + p.sy, 0) / item.pts.length);
+              ctx.fillStyle = item.shade > 0.85 ? "#fff3b0" : "#457b9d";
+              ctx.fillRect(mx - 4, my - 2, 7, 2);
+              ctx.fillStyle = "#f4a261";
+              ctx.fillRect(mx - 2, my + 1, 5, 2);
+            } else {
+              ctx.fillStyle = shadeHex(item.color, item.shade); ctx.fill();
+              ctx.strokeStyle = "#0a0d12"; ctx.stroke();
+            }
+          } else if (item.type === "sprite" || item.type === "npc") {
+            const sh = Math.max(4, Math.round(item.h));
+            const sw = Math.max(4, Math.round(sh * (item.sprite.width / item.sprite.height)));
+            const dx = Math.round(item.sx - sw * 0.5);
+            const dy = Math.round(item.sy - sh);
+            if (renderMode === "wireframe") {
+              // True glowing pixel-contour wireframe sprite (no ugly empty boxes!)
+              ctx.drawImage(WIRE_CACHE.get(item.sprite) || item.sprite, dx, dy, sw, sh);
+            } else if (renderMode === "lineart") {
+              // True manga pen-and-ink outline sprite on cream paper (no square frame boxes!)
+              ctx.drawImage(INK_CACHE.get(item.sprite) || item.sprite, dx, dy, sw, sh);
+            } else if (renderMode === "oilpaint") {
+              ctx.fillStyle = "rgba(0,0,0,0.22)";
+              ctx.fillRect(dx, item.sy - 1, sw, 2);
+              ctx.drawImage(item.sprite, dx - 1, dy, sw + 2, sh);
+              ctx.drawImage(item.sprite, dx, dy, sw, sh);
+            } else {
+              ctx.fillStyle = "rgba(0,0,0,0.32)";
+              ctx.fillRect(dx + 1, item.sy - 1, Math.max(2, sw - 2), 2);
+              ctx.drawImage(item.sprite, dx, dy, sw, sh);
+            }
+            if (item.type === "npc" && item.z < 26) {
+              ctx.font = "bold 6px monospace";
+              ctx.textAlign = "center";
+              ctx.fillStyle = renderMode === "lineart" ? "#faf6ec" : "#0d1117";
+              ctx.fillRect(item.sx - 18, dy - 8, 36, 7);
+              if (renderMode === "lineart") { ctx.strokeStyle = "#1c1917"; ctx.strokeRect(item.sx - 18, dy - 8, 36, 7); }
+              ctx.fillStyle = renderMode === "lineart" ? "#1c1917" : "#39d353";
+              ctx.fillText(item.say || item.name, item.sx, dy - 3);
+            }
+          } else if (item.type === "orb") {
+            const orbCol = renderMode === "lineart" ? "#1c1917" : (renderMode === "wireframe" ? "#39d353" : item.color);
+            drawPixelStar(item.sx, item.sy, Math.max(1, Math.min(4, item.scale * 0.12)), orbCol);
+          } else if (item.type === "beacon") {
+            const px = Math.max(1, Math.min(3, Math.round(item.scale * 0.07)));
+            const rows = PIXEL_CIALLO.length, cols = PIXEL_CIALLO[0].length;
+            const ox = Math.round(item.sx - (cols * px) / 2);
+            const oy = Math.round(item.sy - (rows * px) / 2);
+            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+              if (PIXEL_CIALLO[r][c] === "1") {
+                ctx.fillStyle = renderMode === "lineart" ? "#cfc5b0" : "#0b2e16";
+                ctx.fillRect(ox + c * px + 1, oy + r * px + 1, px, px);
+                ctx.fillStyle = renderMode === "lineart" ? "#1c1917" : "#39d353";
+                ctx.fillRect(ox + c * px, oy + r * px, px, px);
+              }
+            }
+          } else if (item.type === "part") {
+            ctx.fillStyle = item.color;
+            ctx.fillRect(item.sx, item.sy, 2, 2);
+          }
+        }
+
+        // 7. Infinite Zone Telemetry
+        telZone.textContent = curChunk.zoneName;
+        telPos.textContent = `${cam.x.toFixed(0)}, ${cam.z.toFixed(0)}`;
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
