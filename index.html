@@ -440,6 +440,22 @@
           "....OFOOFO....",
           "....OOOOOO....",
         ], { O:"#121a33", C:"#ffffff", H:"#5b94d6", L:"#96c8f8", G:"#2c4278", S:"#ffeae0", E:"#6b6dc4", W:"#ffffff", B:"#ff98b0", K:"#242d54", F:"#242d54" }),
+        sansan: makeSpriteCanvas([
+          ".........OO..OO.",
+          "........OPGOOGPO",
+          ".OO.....OGGSGSGO",
+          "OGSO....OGGGGGGO",
+          "OSGO....OGEeGEeO",
+          ".OGGO...OGWGPWGO",
+          "..OGGO.OOWWWWWOO",
+          "..OGGOOGGSGGSGGO",
+          "...OGGGGGSGGSGGO",
+          "....OGGGGGGGGWO.",
+          "....OdddGGGGWWO.",
+          "....OGGOdddOGGO.",
+          "....OWO.....OWO.",
+          "....OO.......OO.",
+        ], { O:"#222421", G:"#9b9d96", d:"#6a6c66", S:"#454742", W:"#f5f6f2", P:"#e5a59a", E:"#b8c852", e:"#1e201c" }),
       };
 
       const SPRITE_PINE = makeSpriteCanvas([
@@ -608,12 +624,13 @@
         return chunk;
       }
 
-      // 4 Q-Style AI Waifu Companions that roam near the player's region of the infinite world!
+      // 4 Q-Style AI Waifu Companions + Sansan the grey tabby cat roaming near the player!
       const NPCS = [
         { id: "claude",   name: "Claude",   offX: -7, offZ: 9,  x: -7, z: 9,  say: "sunflowers~" },
         { id: "gpt",      name: "GPT",      offX: 8,  offZ: 12, x: 8,  z: 12, say: "crystal shrine!" },
         { id: "gemini",   name: "Gemini",   offX: -8, offZ: -6, x: -8, z: -6, say: "ciallo~ ★" },
         { id: "deepseek", name: "DeepSeek", offX: 9,  offZ: -5, x: 9,  z: -5, say: "white rice!" },
+        { id: "sansan",   name: "Sansan",   offX: 3,  offZ: 4,  x: 3,  z: 4,  say: "meow~ can?", scaleH: 1.35 },
       ];
 
       function buildWorld(seed) {
@@ -1284,7 +1301,7 @@
               name: npc.name,
               say: dist < 11 ? npc.say : null,
               z: p.z, sx: p.sx, sy: p.sy,
-              h: p.scale * 2.3,
+              h: p.scale * (npc.scaleH || 2.3),
             });
           }
         }
